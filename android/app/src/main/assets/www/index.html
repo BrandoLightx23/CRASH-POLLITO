@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000a1a" />
+  <title>Crash Pollito</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000a1a; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+    #container { position: fixed; inset: 0; display: block; background: #000a1a; touch-action: none; overscroll-behavior: none; }
+    ruffle-player { display: block; width: 100%; height: 100%; touch-action: none; overscroll-behavior: none; }
+    ruffle-player, canvas { touch-action: none; overscroll-behavior: none; }
+  </style>
+</head>
+<body>
+  <div id="container"></div>
+  <script src="ruffle/ruffle.js"></script>
+  <script>
+    (function () {
+      var audioUnlockSent = false;
+      // Diagnostico: solo se activa con ?diag=1 (usado por las pruebas en dispositivo).
+      var DIAG = /[?&]diag=1/.test(location.search);
+      window.__swfTrace = [];
+
+      if (DIAG) {
+        try {
+          window.__ev = [];
+          window.__audio = { samples: [] };
+          var evNames = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "touchstart", "touchend"];
+          var pushEv = function (kind, e) {
+            if (window.__ev.length > 300) window.__ev.shift();
+            window.__ev.push({ k: kind, type: e.type, trusted: !!e.isTrusted,
+              tgt: (e.target && e.target.tagName) || "",
+              x: Math.round(e.clientX || 0), y: Math.round(e.clientY || 0) });
+          };
+          evNames.forEach(function (t) {
+            document.addEventListener(t, function (e) { pushEv("doc", e); }, true);
+          });
+
+          // Mide audio real: inserta un AnalyserNode en la ruta hacia el destino.
+          var origConnect = AudioNode.prototype.connect;
+          AudioNode.prototype.connect = function (dest) {
+            try {
+              var ctx = dest && dest.context;
+              if (ctx && ctx.destination === dest) {
+                if (!ctx.__probe) {
+                var an = ctx.createAnalyser();
+                an.fftSize = 2048;
+                ctx.__probe = an;
+                ctx.__buf = new Float32Array(2048);
+                (function sample() {
+                  try {
+                    an.getFloatTimeDomainData(ctx.__buf);
+                    var buf = ctx.__buf, peak = 0, sum = 0;
+                    for (var i = 0; i < buf.length; i++) {
+                      var v = buf[i], av = v < 0 ? -v : v;
+                      sum += v * v;
+                      if (av > peak) peak = av;
+                    }
+                    window.__audio.samples.push({ t: Math.round(performance.now()),
+                      state: ctx.state, peak: +peak.toFixed(4),
+                      rms: +Math.sqrt(sum / buf.length).toFixed(4) });
+                    if (window.__audio.samples.length > 500) window.__audio.samples.shift();
+                  } catch (e2) {}
+                  setTimeout(sample, 250);
+                })();
+                origConnect.call(an, ctx.destination);
+                }
+                origConnect.call(this, ctx.__probe);
+                return this;
+              }
+            } catch (e3) {}
+            return origConnect.apply(this, arguments);
+          };
+
+          window.__audioSummary = function () {
+            var s = window.__audio.samples, peak = 0, nonSilent = 0;
+            s.forEach(function (x) { if (x.peak > peak) peak = x.peak; if (x.peak > 0.001) nonSilent++; });
+            return { count: s.length, ctxState: s.length ? s[s.length - 1].state : null,
+              maxPeak: peak, nonSilent: nonSilent, last: s.slice(-4) };
+          };
+          window.__evSummary = function () {
+            var counts = {};
+            window.__ev.forEach(function (e) {
+              var k = e.type + (e.trusted ? "/trusted" : "/synthetic");
+              counts[k] = (counts[k] || 0) + 1;
+            });
+            return { total: window.__ev.length, counts: counts, last: window.__ev.slice(-6) };
+          };
+        } catch (diagErr) {}
+      }
+
+      function chooseRenderer() {
+        try {
+          var probe = document.createElement("canvas");
+          var gl = probe.getContext("webgl2");
+          if (!gl) return "canvas";
+          var maxUniforms = gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) || 0;
+          var lose = gl.getExtension("WEBGL_lose_context");
+          if (lose) lose.loseContext();
+          return maxUniforms < 512 ? "canvas" : null;
+        } catch (err) { return "canvas"; }
+      }
+
+      function getPlayer() { return document.getElementById("ruffle"); }
+
+      function getInstance() {
+        try {
+          var player = getPlayer();
+          return player && player.ruffle ? player.ruffle() : null;
+        } catch (err) { return null; }
+      }
+
+      function unlockAudio() {
+        var instance = getInstance();
+        if (instance) {
+          try { instance.volume = 1; } catch (err) {}
+          try { if (typeof instance.resume === "function") instance.resume(); } catch (err) {}
+        }
+        if (audioUnlockSent) return;
+        try {
+          var player = getPlayer();
+          var root = player && player.shadowRoot;
+          var target = root ? (root.querySelector("#container") || root.querySelector("#unmute-overlay")) : null;
+          if (target) {
+            target.click();
+            audioUnlockSent = true;
+          }
+        } catch (err) {}
+      }
+
+      window.RufflePlayer = window.RufflePlayer || {};
+      window.RufflePlayer.config = {
+        preferredRenderer: chooseRenderer(),
+        autoplay: "on",
+        unmuteOverlay: "hidden",
+        letterbox: "on",
+        scale: "showAll",
+        forceScale: true,
+        quality: "high",
+        backgroundColor: "#000a1a",
+        splashScreen: false,
+        contextMenu: "off",
+        openUrlMode: "deny",
+        allowScriptAccess: true,
+        allowNetworking: "all",
+        logLevel: "info"
+      };
+
+      function bootLauncher() {
+        document.getElementById("container").innerHTML = "";
+        try {
+          var ruffle = window.RufflePlayer.newest();
+          var player = ruffle.createPlayer();
+          player.id = "ruffle";
+          player.style.width = "100%";
+          player.style.height = "100%";
+          document.getElementById("container").appendChild(player);
+          var instance = player.ruffle();
+          try {
+            instance.traceObserver = function (message) {
+              try { window.__swfTrace.push(message); } catch (e) {}
+              console.log("[SWF] " + message);
+            };
+          } catch (err) {}
+          instance.load({
+            url: "launcher.swf",
+            parameters: { hp: "3.02", c1: "6.01", c2: "6.05", c3: "6.07", c4: "6.08" }
+          }).then(function () {
+            setTimeout(unlockAudio, 250);
+            setTimeout(unlockAudio, 900);
+            setTimeout(unlockAudio, 2000);
+          }).catch(function (err) {
+            console.error("CRASH_POLLITO_LAUNCHER_LOAD_ERR", String(err));
+          });
+        } catch (err) {
+          console.error("CRASH_POLLITO_BOOT_ERR", String(err));
+          document.getElementById("container").innerHTML = '<pre style="color:#fff;padding:16px;white-space:pre-wrap;">' + String(err) + "</pre>";
+        }
+      }
+
+      document.addEventListener("pointerdown", unlockAudio, { passive: true });
+      document.addEventListener("touchend", unlockAudio, { passive: true });
+      document.addEventListener("click", unlockAudio);
+      bootLauncher();
+    })();
+  </script>
+</body>
+</html>

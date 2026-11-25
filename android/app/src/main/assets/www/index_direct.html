@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#000a1a" />
+  <title>Crash Pollito</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000a1a; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+    #container { position: fixed; inset: 0; display: block; background: #000a1a; }
+  </style>
+</head>
+<body>
+  <div id="container"></div>
+  <script src="ruffle/ruffle.js"></script>
+  <script>
+    (function () {
+      function chooseRenderer() {
+        try {
+          var probe = document.createElement("canvas");
+          var gl = probe.getContext("webgl2");
+          if (!gl) { return "canvas"; }
+          var maxUniforms = gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS) || 0;
+          var lose = gl.getExtension("WEBGL_lose_context");
+          if (lose) { lose.loseContext(); }
+          return maxUniforms < 512 ? "canvas" : null;
+        } catch (err) { return "canvas"; }
+      }
+      window.RufflePlayer = window.RufflePlayer || {};
+      window.RufflePlayer.config = {
+        preferredRenderer: chooseRenderer(),
+        autoplay: "on",
+        unmuteOverlay: "hidden",
+        letterbox: "on",
+        scale: "showAll",
+        quality: "high",
+        backgroundColor: "#000a1a",
+        splashScreen: false,
+        contextMenu: "off",
+        openUrlMode: "deny",
+        allowScriptAccess: true,
+        allowNetworking: "all",
+        warnOnUnsupportedContent: false,
+        logLevel: "warn"
+      };
+      function boot() {
+        try {
+          var ruffle = window.RufflePlayer.newest();
+          var player = ruffle.createPlayer();
+          player.id = "ruffle";
+          player.style.width = "100%";
+          player.style.height = "100%";
+          document.getElementById("container").appendChild(player);
+          player.ruffle().load({
+            url: "c16.01.swf",
+            parameters: { hp: "3.02", c1: "6.01", c2: "6.05", c3: "6.07", c4: "6.08", autostart: "true", start: "1", mode: "1" }
+          });
+        } catch (err) {
+          document.getElementById("container").innerHTML = '<pre style="color:#fff;padding:16px;white-space:pre-wrap;">' + String(err) + "</pre>";
+        }
+      }
+      if (document.readyState === "complete" || document.readyState === "interactive") { boot(); } else { window.addEventListener("DOMContentLoaded", boot); }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Crash Pollito - test ld.swf</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000a1a; overflow: hidden; touch-action: none; }
+    #container { position: fixed; inset: 0; display: block; background: #000a1a; }
+  </style>
+</head>
+<body>
+  <div id="container"></div>
+  <script src="ruffle/ruffle.js"></script>
+  <script>
+    (function () {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      window.__audioLog = [];
+      window.__rms = [];
+      if (window.AudioBufferSourceNode) {
+        var BP = AudioBufferSourceNode.prototype;
+        if (!BP.__patchedRms) {
+          BP.__patchedRms = true;
+          var origStart2 = BP.start;
+          BP.start = function (when, offset, duration) {
+            try {
+              var b = this.buffer;
+              if (b) {
+                var ch = b.getChannelData(0);
+                var sum = 0, peak = 0, n = Math.min(ch.length, 4096);
+                for (var i = 0; i < n; i++) { var v = ch[i]; sum += v * v; if (Math.abs(v) > peak) peak = Math.abs(v); }
+                window.__rms.push({ dur: b.duration.toFixed(3), rms: Math.sqrt(sum / Math.max(1, n)).toFixed(6), peak: peak.toFixed(6) });
+                if (window.__rms.length > 200) window.__rms.shift();
+              }
+            } catch (e) {}
+            return origStart2.apply(this, arguments);
+          };
+        }
+      }
+      if (AC) {
+        var origCreate = AC.prototype.createBufferSource;
+        AC.prototype.createBufferSource = function () {
+          var src = origCreate.apply(this, arguments);
+          var origStart = src.start.bind(src);
+          src.start = function (when, offset, duration) {
+            var b = src.buffer;
+            var msg = "AUDIO_SOURCE_START dur=" + (b ? b.duration.toFixed(2) : "no-buffer") +
+              " ch=" + (b ? b.numberOfChannels : 0) + " rate=" + (b ? b.sampleRate : 0) +
+              " offset=" + offset + " duration=" + duration;
+            console.log(msg);
+            window.__audioLog.push(msg);
+            return origStart(when, offset, duration);
+          };
+          return src;
+        };
+        var origResume = AC.prototype.resume;
+        AC.prototype.resume = function () {
+          var m = "AUDIO_RESUME state=" + this.state;
+          console.log(m);
+          window.__audioLog.push(m);
+          return origResume.apply(this, arguments);
+        };
+      }
+      window.RufflePlayer = window.RufflePlayer || {};
+      window.RufflePlayer.config = {
+        autoplay: "on",
+        unmuteOverlay: "hidden",
+        letterbox: "on",
+        scale: "showAll",
+        forceScale: true,
+        quality: "high",
+        backgroundColor: "#000a1a",
+        splashScreen: false,
+        contextMenu: "off",
+        openUrlMode: "deny",
+        allowScriptAccess: true,
+        allowNetworking: "all",
+        logLevel: "debug"
+      };
+      function boot() {
+        var ruffle = window.RufflePlayer.newest();
+        var player = ruffle.createPlayer();
+        player.id = "ruffle";
+        player.style.width = "100%";
+        player.style.height = "100%";
+        document.getElementById("container").appendChild(player);
+        var inst = player.ruffle();
+        inst.traceObserver = function (m) { console.log("[SWF] " + m); };
+        inst.load({
+          url: "ld.swf",
+          parameters: { hp: "3.02", c1: "6.01", c2: "6.05", c3: "6.07", c4: "6.08" }
+        }).then(function () {
+          console.log("LOAD_OK ld.swf");
+          setTimeout(function () {
+            var ctxs = [];
+            console.log("AUDIO_CTX_COUNT=" + (window.__ctxs ? window.__ctxs.length : 0));
+          }, 5000);
+        }).catch(function (e) { console.log("LOAD_ERR " + e); });
+      }
+      if (document.readyState === "complete" || document.readyState === "interactive") { boot(); }
+      else { window.addEventListener("DOMContentLoaded", boot); }
+    })();
+  </script>
+</body>
+</html>

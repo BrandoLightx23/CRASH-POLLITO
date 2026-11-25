@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Crash Pollito</title>
+  <style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000a1a;overflow:hidden;}</style>
+</head>
+<body>
+  <div id="c"></div>
+  <script src="ruffle/ruffle.js"></script>
+  <script>
+    window.RufflePlayer = window.RufflePlayer || {};
+    window.RufflePlayer.config = { autoplay: "on", unmuteOverlay: "visible", letterbox: "on", scale: "showAll", quality: "high", backgroundColor: "#000a1a", splashScreen: false, contextMenu: "off", openUrlMode: "deny", allowScriptAccess: true, allowNetworking: "all", logLevel: "warn" };
+    const params = new URLSearchParams(location.search);
+    const swf = params.get('swf') || 'c16.01.swf';
+    const ruffle = window.RufflePlayer.newest();
+    const player = ruffle.createPlayer();
+    player.style.width='100%'; player.style.height='100%';
+    document.getElementById('c').appendChild(player);
+    player.ruffle().load({
+      url: swf,
+      parameters: { hp: "3.02", c1: "6.01", c2: "6.05", c3: "6.07", c4: "6.08" }
+    });
+  </script>
+</body>
+</html>

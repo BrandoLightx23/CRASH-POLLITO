@@ -1,0 +1,38 @@
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/build_log*.txt
+android/logcat_dump.txt
+
+# Binarios compilados y originales
+*.apk
+*.swf
+*.wasm
+*.rar
+*.heapsnapshot
+*.har
+
+# Assets originales, volcados y capturas locales
+CONTENIDO/
+Crash Pollito_files/
+CRASH%20POLLITO/
+Crash Pollito.html
+INFORME Crash Pollito.txt
+viewport_shot.png
+android/app/src/main/assets/www/imagenes/
+android/app/src/main/assets/www/ruffle/
+android/app/src/main/assets/www/otros.xml
+
+# Temporales de herramientas y pruebas
+tools/ffdec_out/
+tools/shots/
+tools/__pycache__/
+tools/c36_dump.txt
+tools/desktop_console.txt
+tools/poder_console_full.txt
+
+# Bitácoras y notas locales (solo se conserva README.md)
+*.md
+!README.md

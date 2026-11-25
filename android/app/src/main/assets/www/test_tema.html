@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>test tema</title>
+  <style>html,body{margin:0;height:100%;background:#111}#container{position:fixed;inset:0}</style>
+</head>
+<body>
+  <div id="container"></div>
+  <script src="ruffle/ruffle.js"></script>
+  <script>
+    (function () {
+      window.__rms = [];
+      window.__audioLog = [];
+      var BP = AudioBufferSourceNode.prototype;
+      var origStart = BP.start;
+      BP.start = function (when, offset, duration) {
+        try {
+          var b = this.buffer;
+          if (b) {
+            var ch = b.getChannelData(0);
+            var sum = 0, peak = 0, n = Math.min(ch.length, 4096);
+            for (var i = 0; i < n; i++) { var v = ch[i]; sum += v * v; if (Math.abs(v) > peak) peak = Math.abs(v); }
+            window.__rms.push({ dur: b.duration.toFixed(3), rms: Math.sqrt(sum / Math.max(1, n)).toFixed(6), peak: peak.toFixed(6) });
+            if (window.__rms.length > 200) window.__rms.shift();
+          }
+        } catch (e) {}
+        return origStart.apply(this, arguments);
+      };
+      window.RufflePlayer = window.RufflePlayer || {};
+      window.RufflePlayer.config = {
+        autoplay: "on", unmuteOverlay: "hidden", letterbox: "on", scale: "showAll",
+        forceScale: true, quality: "high", splashScreen: false, contextMenu: "off",
+        openUrlMode: "deny", allowScriptAccess: true, allowNetworking: "all", logLevel: "warn"
+      };
+      var ruffle = window.RufflePlayer.newest();
+      var player = ruffle.createPlayer();
+      player.id = "ruffle";
+      player.style.width = "100%";
+      player.style.height = "100%";
+      document.getElementById("container").appendChild(player);
+      player.ruffle().load({ url: "tema_test.swf" });
+    })();
+  </script>
+</body>
+</html>
