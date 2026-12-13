@@ -91,4 +91,3 @@ Scripts en Python que modifican el bytecode AVM2 y los tags de sonido de los SWF
    ```bash
    ./gradlew assembleRelease
    ```
-4. Para distribuir el APK compilado sin subir binarios al árbol de Git, publícalo adjunto en **GitHub Releases**.
